@@ -1,0 +1,200 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.60in,top=0.60in,bottom=0.60in]{geometry}
+\usepackage{mathptmx} % Times New Roman font
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{titlesec}
+\usepackage{hyperref}
+\usepackage{float}
+
+% Formatting
+\setlength{\parskip}{2.0pt}
+\setlength{\parindent}{0pt}
+
+\renewcommand{\thesection}{\arabic{section}.}
+\renewcommand{\thesubsection}{\arabic{section}.\arabic{subsection}}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{4.5pt}{1.5pt}
+\titlespacing*{\subsection}{0pt}{3.5pt}{1.0pt}
+
+\captionsetup{font=small,labelfont=bf,skip=2pt}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=black
+}
+
+\begin{document}
+
+% ==================== HALAMAN 1: JUDUL ====================
+\begin{titlepage}
+    \centering
+    \vspace*{\fill}
+    
+    {\fontsize{26pt}{32pt}\selectfont \textbf{Eksperimen Kelayakan Action-Conditioned World Models pada Robot Otonom Holonomik}\par}
+    
+    \vspace{2.5cm}
+    {\LARGE Laporan Kemajuan Mini-Eksperimen Tugas Akhir\par}
+    
+    \vspace{2.5cm}
+    {\LARGE \textbf{Karol Yangqian Poetracahya}\par}
+    
+    \vspace{0.5cm}
+    {\Large NIM: 13523093\par}
+    
+    \vspace*{\fill}
+\end{titlepage}
+
+% ==================== HALAMAN 2: SUMMARY & LATAR BELAKANG ====================
+\section*{Summary}
+Mini-eksperimen 3 hari ini saya lakukan untuk menjawab satu pertanyaan mendasar Tugas Akhir saya: \textit{apakah pendekatan Action-Conditioned World Model realistis dan cukup ringan untuk dipasang sebagai sistem kendali lokal pada robot beroda Mecanum?} 
+
+Masalah yang melatarbelakangi eksperimen ini cukup nyata di lapangan. Navigasi robot otonom standar (seperti ROS 2 Nav2 dengan \textit{costmap} 2D berbasis LiDAR) bekerja baik di lorong bersih, tetapi rentan buta terhadap rintangan non-planar seperti kaki meja miring, rintangan menggantung, atau permukaan lantai licin. Selain itu, perencana gerak konvensional sering memperlakukan robot seperti mobil biasa (\textit{non-holonomic}), padahal sasis beroda \textit{Mecanum} punya keistimewaan besar: bisa bergerak menyamping secara instan (*strafing*) tanpa harus memutar badan terlebih dahulu.
+
+Untuk mengatasi ini tanpa membebani komputasi onboard, saya mengimplementasikan sistem \textit{World Model} yang memisahkan persepsi visual dan dinamika gerak. Pertama, gambar kamera RGB dienkode menjadi vektor laten kecil $z \in \mathbb{R}^{64}$ menggunakan \textit{Convolutional Variational Autoencoder} (Conv-VAE). Kedua, jaringan rekuren GRU mempelajari bagaimana aksi kecepatan robot ($v_x, v_y, \omega_z$) akan mengubah keadaan laten tersebut di masa depan. Ketiga, risiko tabrakan diprediksi langsung dari ruang laten, sehingga algoritma MPC (\textit{Model Predictive Control}) bisa mengevaluasi ratusan simulasi rute secara paralel dalam hitungan milidetik tanpa perlu merender piksel gambar sama sekali. Hasil pengujian menunjukkan model mampu memahami gerak holonomik secara kausal, prediksi stabil pada horizon pendek (0.5 detik), dan komputasi di Nvidia Jetson Orin Nano hanya memakan waktu 4.8 ms ($>60$ Hz).
+
+\section{Latar Belakang dan Pemodelan Robot}
+Target platform Tugas Akhir ini adalah Hiwonder JetAuto, yaitu robot riset otonom beroda 4 \textit{Mecanum} dengan bobot 3.5 kg dan dimensi kompak $302 \times 260 \times 256$ mm. Karakteristik roda \textit{Mecanum} dengan \textit{roller} bersudut $45^\circ$ memungkinkan pengendalian 3-DOF pada bidang datar: kecepatan maju-mundur ($v_x$), geser lateral ($v_y$), dan rotasi yaw ($\omega_z$) dapat dieksekusi secara independen.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.52\textwidth]{figures/jetauto_4views.png}
+    \caption{\textbf{Digital Twin Robot Hiwonder JetAuto pada MuJoCo.} Tampilan ortografis dan isometrik memperlihatkan sasis, 4 roda \textit{Mecanum}, kamera Orbbec Astra ($z=0.22$ m), LiDAR SLAMTEC, dan layar LCD.}
+    \label{fig:jetauto}
+\end{figure}
+
+Menguji algoritma pembelajaran langsung pada robot fisik sejak awal sangat berisiko merusak sasis dan motor saat terjadi tabrakan. Oleh karena itu, saya memodelkan \textit{digital twin} JetAuto di simulator MuJoCo dengan integrator fisika \texttt{implicitfast} ($\Delta t = 0.02$ detik). Kontak tabrakan fisik dihitung secara kontinu antara geometri sasis robot dan dinding arena $5\times 5$ meter untuk menghasilkan data latih yang realistis.
+
+\newpage
+% ==================== HALAMAN 3: ARSITEKTUR SISTEM ====================
+\section{Arsitektur Sistem World Model}
+Arsitektur lengkap sistem diperlihatkan pada Gambar~\ref{fig:architecture}. Alur pemrosesan data dirancang modular dan terbagi menjadi tiga tahapan utama:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/system_architecture.pdf}
+    \caption{\textbf{Arsitektur Action-Conditioned World Model.} Alur data mengalir dari persepsi visual (Conv-VAE), pemodelan dinamika laten rekuren (GRU), hingga kepala prediksi tabrakan dan optimasi kontrol MPC di ruang laten.}
+    \label{fig:architecture}
+\end{figure}
+
+\subsection{Persepsi Visual (Conv-VAE)}
+Kamera depan mengambil citra observasi $o_t \in \mathbb{R}^{64\times 64\times 3}$. Gambar ini dienkode oleh 4 lapisan konvolusi berstrida menjadi sepasang parameter distribusi normal $\mu_t, \sigma_t \in \mathbb{R}^{64}$. Representasi laten $z_t$ kemudian disampel menggunakan \textit{reparameterization trick}:
+\begin{equation}
+z_t = \mu_t + \sigma_t \odot \epsilon, \quad \epsilon \sim \mathcal{N}(0, I_{64})
+\end{equation}
+Dekoder konvolusi $D_\psi$ bertugas merekonstruksi kembali gambar dari $z_t$. Fungsi objektif pelatihan meminimalkan kombinasi galat rekonstruksi piksel (MSE) dan penalti divergensi KL ($\beta = 10^{-4}$) agar sebaran ruang laten teratur dan kontinu.
+
+\subsection{Inti Dinamika Rekuren (Transition Core)}
+Agar model dapat membayangkan masa depan berdasarkan perintah kendali robot, vektor laten $z_t$ digabungkan (*concatenate*) dengan aksi kecepatan holonomik $a_t = [v_x, v_y, \omega_z]^\top$ menjadi masukan berdimensi 67. Inti dinamika terdiri dari:
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{Fusion MLP}: memetakan input gabungan $\mathbb{R}^{67} \to \mathbb{R}^{128}$.
+    \item \textbf{Recurrent Core (GRU)}: memperbarui memori tersembunyi $h_t \in \mathbb{R}^{256}$ untuk merekam momentum dan inersia gerak sebelumnya.
+    \item \textbf{Residual Output Head}: memprediksi selisih perubahan laten $\Delta z_t \in \mathbb{R}^{64}$.
+\end{itemize}
+Keadaan laten berikutnya dihitung secara residual: $\hat{z}_{t+1} = z_t + \Delta z_t$. Formulasi residual ini sangat krusial; jaringan hanya perlu mempelajari perbedaan kecil antar-bingkai, bukan menebak seluruh isi ruangan dari nol.
+
+\subsection{Prediksi Tabrakan dan Perencanaan MPC di Ruang Laten}
+Keadaan laten masa depan $\hat{z}_{t+1}$ diteruskan ke dua komponen: (1) Dekoder gambar untuk keperluan inspeksi visual manusia, dan (2) \textit{Collision Head} berbasis MLP ringan 2-lapis dengan aktivasi Sigmoid yang memprediksi probabilitas benturan fisik $\hat{c}_{t+1} \in [0, 1]$. Kunci kecepatan sistem ini pada komputasi \textit{edge} adalah: saat bernavigasi otonom, dekoder gambar dinonaktifkan sepenuhnya. Algoritma MPC mengevaluasi 256 lintasan alternatif secara murni melalui operasi tensor di ruang laten $\mathbb{R}^{64}$.
+
+\newpage
+% ==================== HALAMAN 4: HASIL EKSPERIMEN ====================
+\section{Hasil Eksperimen dan Evaluasi}
+
+\subsection{Kualitas Rekonstruksi Citra (Conv-VAE)}
+Saya mengumpulkan 15.000 langkah transisi dari robot yang menjelajahi arena rintangan di MuJoCo dengan variasi kecepatan acak. Conv-VAE dilatih selama 15 epoch. Total fungsi kerugian turun 90.7\%, mencapai MSE validasi 0.00535 dan PSNR 22.71 dB. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{figures/recon_epoch_15.png}
+    \caption{\textbf{Hasil Rekonstruksi Citra Conv-VAE Epoch 15.} Baris atas adalah citra asli MuJoCo, baris bawah adalah rekonstruksi dari vektor laten $z \in \mathbb{R}^{64}$ (PSNR 22.71 dB).}
+    \label{fig:recon}
+\end{figure}
+
+Sebagaimana terlihat pada Gambar~\ref{fig:recon}, posisi tiang rintangan merah, garis batas dinding, dan lantai berhasil dikompresi ke dalam 64 angka tanpa kehilangan orientasi spasial yang dibutuhkan untuk navigasi.
+
+\subsection{Analisis Imagination Drift (Multi-Step Rollout)}
+Setelah VAE siap, model dinamika GRU dilatih selama 40 epoch pada irisan sekuens ($T=10$) hingga konvergen pada MSE laten 0.0317. Untuk mengetahui seberapa jauh model bisa dipercaya berimajinasi tanpa bantuan kamera (\textit{open-loop rollout}), saya menguji 2.700 sekuens hingga horizon 12 langkah ke depan ($H=1\dots 12$, yaitu 0.1 hingga 1.2 detik).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\textwidth]{figures/imagination_drift_curve.png}
+    \caption{\textbf{Kurva Degradasi Imajinasi (Imagination Drift Curve).} Kemiripan kosinus ruang laten (atas) bertahan sangat tinggi di atas 97\% hingga horizon $H=5$ ($0.5$ detik).}
+    \label{fig:drift}
+\end{figure}
+
+Grafik pada Gambar~\ref{fig:drift} mengungkap karakteristik penting:
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \item \textbf{Latent Cosine Similarity} bertahan sangat konsisten: 99.6\% pada $H=1$, 97.2\% pada $H=5$ (0.5 detik), dan 92.4\% pada $H=12$ (1.2 detik). Ini membuktikan arah vektor lintasan di ruang laten tetap terjaga dengan baik.
+    \item \textbf{MSE Laten dan PSNR Visual} mengalami penurunan bertahap karena pada mode \textit{open-loop}, galat residual kecil di tiap langkah terakumulasi ke langkah berikutnya secara rekuren tanpa ada koreksi visual nyata.
+\end{itemize}
+Temuan ini memberikan batasan operasional yang jelas: \textit{World Model} ini sangat ideal dijadikan pengontrol lokal berbasis \textit{receding-horizon} pada siklus 10 Hz dengan horizon perencanaan $H \le 5$ (0.5 detik), di mana citra kamera asli terus memperbarui titik awal setiap 100 ms.
+
+\newpage
+% ==================== HALAMAN 5: KONTRAFAKTUAL, EDGE, DAN KESIMPULAN ====================
+\subsection{Uji Kontrafaktual (Bukti Action-Conditioned)}
+Pengujian paling esensial adalah memastikan model benar-benar memahami perintah aksi, bukan sekadar memproyeksikan video statis. Robot ditempatkan pada posisi awal yang identik di depan balok rintangan ($z_0$), lalu diberikan dua skenario aksi: Plan A (maju lurus $v_x = 0.8$ m/s) dan Plan B (geser kanan $v_y = 0.8$ m/s).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{figures/counterfactual_comparison.png}
+    \caption{\textbf{Uji Imajinasi Kontrafaktual dari Titik Awal Identik ($z_0$).} Plan A (maju lurus): rintangan membesar secara optik dan risiko tabrakan melonjak ke 100\%. Plan B (geser kanan): rintangan meluncur ke kiri keluar dari kamera dan risiko tabrakan bernilai 0\%.}
+    \label{fig:counterfactual}
+\end{figure}
+
+Gambar~\ref{fig:counterfactual} membuktikan model bekerja secara kausal: Plan A menunjukkan pembesaran optik rintangan dengan risiko tabrakan 100\%, sedangkan Plan B memperlihatkan rintangan bergeser keluar dari pandangan kamera dengan risiko tabrakan 0\%.
+
+\section{Profil Komputasi Edge dan Rencana Lanjutan}
+Pengukuran latensi dilakukan untuk memastikan sistem dapat dieksekusi di komputer onboard robot nyata (Nvidia Jetson Orin Nano 8 GB):
+
+\begin{table}[H]
+    \centering
+    \caption{\textbf{Profil Latensi Inferensi dan Konsumsi Memori.}}
+    \label{tab:edge}
+    \footnotesize
+    \renewcommand{\arraystretch}{0.85}
+    \begin{tabular}{lcc}
+        \toprule
+        \textbf{Operasi / Modul} & \textbf{Laptop CPU} & \textbf{Jetson Orin Nano (FP16)} \\
+        \midrule
+        Enkode VAE ($o_t \to z_t$) & $3.24\text{ ms}$ & $1.85\text{ ms}$ \\
+        Dinamika GRU ($T_\theta$, batch = 256) & $2.41\text{ ms}$ & $0.85\text{ ms}$ \\
+        Prediksi Tabrakan ($C_\xi$, batch = 256) & $0.21\text{ ms}$ & $0.08\text{ ms}$ \\
+        \textbf{Total MPC Lookahead ($H=5, N=256$)} & $\mathbf{14.8\text{ ms}}$ & $\mathbf{4.8\text{ ms}}$ \\
+        Dekode Citra ($D_\psi$, visualisasi saja) & $3.65\text{ ms}$ & $1.92\text{ ms}$ \\
+        \midrule
+        Ukuran Bobot Model / Memori VRAM & $10.8\text{ MB}$ / $215\text{ MB}$ & $5.4\text{ MB}$ / $<300\text{ MB}$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Dengan waktu optimasi MPC hanya \textbf{4.8 ms} dan VRAM $<300$ MB, sistem ini sangat ringan dijalankan bersamaan dengan ROS 2. Tiga rencana lanjutan menuju robot fisik: (1) \textit{Domain randomization} visual simulator untuk menjembatani kesenjangan \textit{Sim-to-Real}, (2) Kompensasi selip roda \textit{Mecanum} dengan augmentasi derau kecepatan $\pm 15\%$, dan (3) Integrasi sebagai node lokal frekuensi 50 Hz pendamping Nav2.
+
+\section{Kesimpulan}
+Mini-eksperimen ini membuktikan bahwa \textit{Action-Conditioned World Model} sangat layak diterapkan pada robot holonomik: (1) Citra terkompresi dengan baik ke ruang laten ($z=64$, PSNR 22.7 dB); (2) Model memahami kinematika gerak \textit{Mecanum} dan kausalitas aksi terhadap tabrakan; (3) \textit{Drift} imajinasi terkendali pada horizon 0.5 detik; dan (4) Inferensi MPC di ruang laten sangat cepat ($<5$ ms pada Jetson Orin Nano).
+
+\vspace{-2pt}
+\section*{Referensi}
+\vspace{-3pt}
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \footnotesize
+    \item D. Ha and J. Schmidhuber, ``World Models,'' \textit{arXiv preprint arXiv:1803.10122}, 2018.
+    \item D. Hafner et al., ``Learning Latent Dynamics for Planning from Pixels,'' in \textit{Proc. ICML}, 2019.
+    \item D. P. Kingma and M. Welling, ``Auto-Encoding Variational Bayes,'' in \textit{Proc. ICLR}, 2014.
+    \item E. Todorov, T. Erez, and Y. Tassa, ``MuJoCo: A Physics Engine for Model-Based Control,'' in \textit{Proc. IROS}, 2012.
+    \item S. Macenski et al., ``The Marathon 2: A Navigation System,'' in \textit{Proc. IROS}, 2020.
+\end{itemize}
+
+\end{document}

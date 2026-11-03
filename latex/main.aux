@@ -1,0 +1,43 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyperFirstAtBeginDocument{\AtBeginDocument}
+\HyperFirstAtBeginDocument{\ifx\hyper@anchor\@undefined
+\global\let\oldcontentsline\contentsline
+\gdef\contentsline#1#2#3#4{\oldcontentsline{#1}{#2}{#3}}
+\global\let\oldnewlabel\newlabel
+\gdef\newlabel#1#2{\newlabelxx{#1}#2}
+\gdef\newlabelxx#1#2#3#4#5#6{\oldnewlabel{#1}{{#2}{#3}}}
+\AtEndDocument{\ifx\hyper@anchor\@undefined
+\let\contentsline\oldcontentsline
+\let\newlabel\oldnewlabel
+\fi}
+\fi}
+\global\let\hyper@last\relax 
+\gdef\HyperFirstAtBeginDocument#1{#1}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {1.}Latar Belakang dan Pemodelan Robot}{1}{section.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces \textbf  {Digital Twin Robot Hiwonder JetAuto pada MuJoCo.} Tampilan ortografis dan isometrik memperlihatkan sasis, 4 roda \textit  {Mecanum}, kamera Orbbec Astra ($z=0.22$ m), LiDAR SLAMTEC, dan layar LCD.\relax }}{1}{figure.caption.1}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:jetauto}{{1}{1}{\textbf {Digital Twin Robot Hiwonder JetAuto pada MuJoCo.} Tampilan ortografis dan isometrik memperlihatkan sasis, 4 roda \textit {Mecanum}, kamera Orbbec Astra ($z=0.22$ m), LiDAR SLAMTEC, dan layar LCD.\relax }{figure.caption.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {2.}Arsitektur Sistem World Model}{2}{section.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces \textbf  {Arsitektur Action-Conditioned World Model.} Alur data mengalir dari persepsi visual (Conv-VAE), pemodelan dinamika laten rekuren (GRU), hingga kepala prediksi tabrakan dan optimasi kontrol MPC di ruang laten.\relax }}{2}{figure.caption.2}\protected@file@percent }
+\newlabel{fig:architecture}{{2}{2}{\textbf {Arsitektur Action-Conditioned World Model.} Alur data mengalir dari persepsi visual (Conv-VAE), pemodelan dinamika laten rekuren (GRU), hingga kepala prediksi tabrakan dan optimasi kontrol MPC di ruang laten.\relax }{figure.caption.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Persepsi Visual (Conv-VAE)}{2}{subsection.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Inti Dinamika Rekuren (Transition Core)}{2}{subsection.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}Prediksi Tabrakan dan Perencanaan MPC di Ruang Laten}{2}{subsection.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3.}Hasil Eksperimen dan Evaluasi}{3}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Kualitas Rekonstruksi Citra (Conv-VAE)}{3}{subsection.3.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces \textbf  {Hasil Rekonstruksi Citra Conv-VAE Epoch 15.} Baris atas adalah citra asli MuJoCo, baris bawah adalah rekonstruksi dari vektor laten $z \in \mathbb  {R}^{64}$ (PSNR 22.71 dB).\relax }}{3}{figure.caption.3}\protected@file@percent }
+\newlabel{fig:recon}{{3}{3}{\textbf {Hasil Rekonstruksi Citra Conv-VAE Epoch 15.} Baris atas adalah citra asli MuJoCo, baris bawah adalah rekonstruksi dari vektor laten $z \in \mathbb {R}^{64}$ (PSNR 22.71 dB).\relax }{figure.caption.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Analisis Imagination Drift (Multi-Step Rollout)}{3}{subsection.3.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces \textbf  {Kurva Degradasi Imajinasi (Imagination Drift Curve).} Kemiripan kosinus ruang laten (atas) bertahan sangat tinggi di atas 97\% hingga horizon $H=5$ ($0.5$ detik).\relax }}{3}{figure.caption.4}\protected@file@percent }
+\newlabel{fig:drift}{{4}{3}{\textbf {Kurva Degradasi Imajinasi (Imagination Drift Curve).} Kemiripan kosinus ruang laten (atas) bertahan sangat tinggi di atas 97\% hingga horizon $H=5$ ($0.5$ detik).\relax }{figure.caption.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Uji Kontrafaktual (Bukti Action-Conditioned)}{4}{subsection.3.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces \textbf  {Uji Imajinasi Kontrafaktual dari Titik Awal Identik ($z_0$).} Plan A (maju lurus): rintangan membesar secara optik dan risiko tabrakan melonjak ke 100\%. Plan B (geser kanan): rintangan meluncur ke kiri keluar dari kamera dan risiko tabrakan bernilai 0\%.\relax }}{4}{figure.caption.5}\protected@file@percent }
+\newlabel{fig:counterfactual}{{5}{4}{\textbf {Uji Imajinasi Kontrafaktual dari Titik Awal Identik ($z_0$).} Plan A (maju lurus): rintangan membesar secara optik dan risiko tabrakan melonjak ke 100\%. Plan B (geser kanan): rintangan meluncur ke kiri keluar dari kamera dan risiko tabrakan bernilai 0\%.\relax }{figure.caption.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4.}Profil Komputasi Edge dan Rencana Lanjutan}{4}{section.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces \textbf  {Profil Latensi Inferensi dan Konsumsi Memori.}\relax }}{4}{table.caption.6}\protected@file@percent }
+\newlabel{tab:edge}{{1}{4}{\textbf {Profil Latensi Inferensi dan Konsumsi Memori.}\relax }{table.caption.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5.}Kesimpulan}{4}{section.5}\protected@file@percent }
+\gdef \@abspage@last{5}
