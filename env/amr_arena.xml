@@ -1,0 +1,129 @@
+<mujoco model="jetauto_amr_arena">
+  <compiler angle="degree" coordinate="local"/>
+  <option timestep="0.02" integrator="implicitfast" gravity="0 0 -9.81"/>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.4 0.6 0.8" rgb2="0.1 0.1 0.2" width="512" height="512"/>
+    <texture name="grid_floor" type="2d" builtin="checker" rgb1="0.85 0.85 0.85" rgb2="0.7 0.7 0.7" width="512" height="512" mark="edge" markrgb="0.5 0.5 0.5"/>
+    <material name="floor_mat" texture="grid_floor" texrepeat="5 5" reflectance="0.1"/>
+    <material name="wall_mat" rgba="0.75 0.75 0.78 1.0" reflectance="0.05"/>
+    
+    <!-- Authentic JetAuto Hiwonder Materials -->
+    <material name="jetauto_green" rgba="0.12 0.68 0.24 1.0" reflectance="0.35" specular="0.6" shininess="0.8"/>
+    <material name="dark_metal" rgba="0.12 0.12 0.14 1.0" reflectance="0.1" specular="0.3"/>
+    <material name="matte_black" rgba="0.05 0.05 0.06 1.0" reflectance="0.05"/>
+    <material name="silver_hub" rgba="0.75 0.76 0.78 1.0" reflectance="0.4" specular="0.7"/>
+    <material name="screen_display" rgba="0.15 0.22 0.35 1.0" emission="0.3"/>
+    <material name="camera_lens" rgba="0.02 0.02 0.04 1.0" reflectance="0.8" specular="0.9"/>
+  </asset>
+
+  <worldbody>
+    <light directional="true" pos="0 0 4" dir="0 0 -1" diffuse="0.9 0.9 0.9" specular="0.2 0.2 0.2"/>
+    <light directional="false" pos="0 0 3" diffuse="0.4 0.4 0.4"/>
+
+    <!-- Floor (5m x 5m room) -->
+    <geom name="floor" type="plane" size="2.5 2.5 0.1" material="floor_mat" friction="0.8 0.005 0.0001"/>
+
+    <!-- Boundary Walls -->
+    <geom name="wall_north" type="box" pos="0 2.5 0.5" size="2.5 0.05 0.5" material="wall_mat"/>
+    <geom name="wall_south" type="box" pos="0 -2.5 0.5" size="2.5 0.05 0.5" material="wall_mat"/>
+    <geom name="wall_east" type="box" pos="2.5 0 0.5" size="0.05 2.5 0.5" material="wall_mat"/>
+    <geom name="wall_west" type="box" pos="-2.5 0 0.5" size="0.05 2.5 0.5" material="wall_mat"/>
+
+    <!-- Indoor Obstacles (Diverse Shapes & Colors) -->
+    <geom name="obs_red_box" type="box" pos="1.1 0.9 0.35" size="0.25 0.25 0.35" rgba="0.85 0.2 0.2 1.0"/>
+    <geom name="obs_blue_cyl" type="cylinder" pos="-1.0 1.2 0.35" size="0.25 0.35" rgba="0.2 0.4 0.85 1.0"/>
+    <geom name="obs_green_cyl" type="cylinder" pos="1.2 -1.1 0.35" size="0.22 0.35" rgba="0.2 0.75 0.3 1.0"/>
+    <geom name="obs_yellow_box" type="box" pos="-1.2 -0.9 0.35" size="0.22 0.28 0.35" rgba="0.9 0.75 0.1 1.0"/>
+    <geom name="obs_purple_box" type="box" pos="0.0 1.7 0.35" size="0.3 0.2 0.35" rgba="0.6 0.2 0.75 1.0"/>
+    <geom name="obs_cyan_cyl" type="cylinder" pos="-0.2 -1.7 0.35" size="0.25 0.35" rgba="0.1 0.8 0.8 1.0"/>
+
+    <!-- JetAuto Mecanum AMR Body -->
+    <!-- Exact Physical Footprint: L=302mm, W=260mm, H=256mm, Mass=3.5kg -->
+    <body name="jetauto" pos="0 0 0.048">
+      <!-- 3-DOF Holonomic Planar Joints -->
+      <joint name="slide_x" type="slide" axis="1 0 0" damping="15.0"/>
+      <joint name="slide_y" type="slide" axis="0 1 0" damping="15.0"/>
+      <joint name="hinge_z" type="hinge" axis="0 0 1" damping="8.0"/>
+
+      <!-- ================= PRIMARY COLLISION GEOMETRY ================= -->
+      <!-- Main collision bounding box matching true footprint: L=302mm, W=260mm, H=220mm -->
+      <geom name="amr_chassis" type="box" size="0.151 0.130 0.090" pos="0 0 0.090" mass="3.5" rgba="0 0 0 0"/>
+
+      <!-- ================= VISUAL STRUCTURE (HIWONDER JETAUTO) ================= -->
+      
+      <!-- 1. Lower Chassis (Hiwonder Vibrant Metallic Green) -->
+      <!-- Front bumper plate -->
+      <geom type="box" pos="0.12 0 0.035" size="0.03 0.105 0.03" material="jetauto_green" contype="0" conaffinity="0"/>
+      <!-- Main base plate -->
+      <geom type="box" pos="0 0 0.025" size="0.145 0.095 0.015" material="jetauto_green" contype="0" conaffinity="0"/>
+      <!-- Side bracket plates with mounting holes aesthetic -->
+      <geom type="box" pos="0 0.098 0.050" size="0.135 0.005 0.035" material="jetauto_green" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0 -0.098 0.050" size="0.135 0.005 0.035" material="jetauto_green" contype="0" conaffinity="0"/>
+
+      <!-- 2. Middle Tier: Upper Green Deck, Black LiDAR Puck & Dual Cooling Fans -->
+      <!-- Green upper deck plate spanning over the LiDAR -->
+      <geom type="box" pos="0.03 0 0.095" size="0.085 0.085 0.004" material="jetauto_green" contype="0" conaffinity="0"/>
+      <!-- SLAMTEC LiDAR cylindrical puck under the green deck plate -->
+      <geom type="cylinder" pos="0.05 0 0.072" size="0.038 0.016" material="dark_metal" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.05 0 0.086" size="0.032 0.005" material="matte_black" contype="0" conaffinity="0"/>
+      <!-- Dual cooling fans sitting behind the camera pedestal on the middle tier -->
+      <geom type="box" pos="-0.005 0.035 0.100" size="0.018 0.018 0.004" material="matte_black" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.005 -0.035 0.100" size="0.018 0.018 0.004" material="matte_black" contype="0" conaffinity="0"/>
+
+      <!-- 3. Upper Pedestal & Orbbec Astra Depth Camera -->
+      <!-- Swivel pedestal neck (Silver aluminum ring sitting above LiDAR on the green deck) -->
+      <geom type="cylinder" pos="0.05 0 0.108" size="0.026 0.010" material="silver_hub" contype="0" conaffinity="0"/>
+      <!-- Camera mounting arm (Black bracket) -->
+      <geom type="box" pos="0.06 0 0.130" size="0.018 0.024 0.014" material="dark_metal" contype="0" conaffinity="0"/>
+      <!-- Orbbec Astra Camera Main Bar (Black rounded bar: 165mm wide, 32mm high) -->
+      <geom type="box" pos="0.075 0 0.160" size="0.016 0.082 0.016" material="matte_black" contype="0" conaffinity="0"/>
+      <!-- Camera 3 Optical Lenses (IR Projector, RGB Lens, Depth Sensor) on front face (+X) -->
+      <geom type="cylinder" pos="0.092 0 0.160" size="0.008 0.001" euler="0 90 0" material="camera_lens" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.092 0.045 0.160" size="0.007 0.001" euler="0 90 0" material="camera_lens" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.092 -0.045 0.160" size="0.007 0.001" euler="0 90 0" material="camera_lens" contype="0" conaffinity="0"/>
+
+      <!-- 4. Rear Tier: Electronics Enclosure & 7-inch LCD Screen (Corrected Orientation) -->
+      <!-- Black electronics bay behind the fans -->
+      <geom type="box" pos="-0.065 0 0.075" size="0.060 0.080 0.035" material="dark_metal" contype="0" conaffinity="0"/>
+      
+      <!-- 7-inch LCD screen bracket (Tilted forward ~25 deg so the display faces rearward and upward) -->
+      <body name="rear_screen" pos="-0.075 0 0.110" euler="0 25 0">
+        <!-- Screen outer black frame -->
+        <geom type="box" pos="0 0 0.052" size="0.007 0.082 0.052" material="matte_black" contype="0" conaffinity="0"/>
+        <!-- Active screen display surface on rear-facing face (-X in local frame) -->
+        <geom type="box" pos="-0.008 0 0.052" size="0.001 0.075 0.045" material="screen_display" contype="0" conaffinity="0"/>
+        <!-- Dual Wi-Fi Antennas attached to top corners of screen frame -->
+        <geom type="cylinder" pos="0 0.060 0.125" size="0.003 0.035" euler="-10 0 0" material="matte_black" contype="0" conaffinity="0"/>
+        <geom type="cylinder" pos="0 -0.060 0.125" size="0.003 0.035" euler="10 0 0" material="matte_black" contype="0" conaffinity="0"/>
+      </body>
+
+      <!-- 5. Mecanum Wheels (ABAB Configuration with Silver Hubs & Black Rollers) -->
+      <!-- Front-Left Wheel -->
+      <geom type="cylinder" pos="0.105 0.132 0" size="0.048 0.022" euler="90 0 0" material="matte_black" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.105 0.132 0" size="0.028 0.023" euler="90 0 0" material="silver_hub" contype="0" conaffinity="0"/>
+      <!-- Front-Right Wheel -->
+      <geom type="cylinder" pos="0.105 -0.132 0" size="0.048 0.022" euler="90 0 0" material="matte_black" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.105 -0.132 0" size="0.028 0.023" euler="90 0 0" material="silver_hub" contype="0" conaffinity="0"/>
+      <!-- Rear-Left Wheel -->
+      <geom type="cylinder" pos="-0.105 0.132 0" size="0.048 0.022" euler="90 0 0" material="matte_black" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="-0.105 0.132 0" size="0.028 0.023" euler="90 0 0" material="silver_hub" contype="0" conaffinity="0"/>
+      <!-- Rear-Right Wheel -->
+      <geom type="cylinder" pos="-0.105 -0.132 0" size="0.048 0.022" euler="90 0 0" material="matte_black" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="-0.105 -0.132 0" size="0.028 0.023" euler="90 0 0" material="silver_hub" contype="0" conaffinity="0"/>
+
+      <!-- ================= SENSOR CAMERA ================= -->
+      <!-- First-Person Onboard Camera (aligned with physical Orbbec Astra lens center) -->
+      <!-- Mounted at x=+0.10m, z=+0.165m relative to body (total z=0.213m above ground) -->
+      <!-- Look forward (+X), slightly tilted 5 deg down towards floor, FOV=60 deg -->
+      <camera name="front_cam" pos="0.105 0 0.165" xyaxes="0 -1 0  0.087 0 0.996" fovy="60"/>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Velocity Actuators mapped to JetAuto [v_x, v_y, w_z] -->
+    <velocity name="act_vx" joint="slide_x" kv="120" ctrlrange="-0.6 0.6"/>
+    <velocity name="act_vy" joint="slide_y" kv="120" ctrlrange="-0.4 0.4"/>
+    <velocity name="act_wz" joint="hinge_z" kv="60" ctrlrange="-1.5 1.5"/>
+  </actuator>
+</mujoco>
