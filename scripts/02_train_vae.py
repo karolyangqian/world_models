@@ -6,29 +6,12 @@ import time
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 import torch
-from torch.utils.data import Dataset, DataLoader
+import torch.nn.functional as F
 import numpy as np
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 
 from models.vae import ConvVAE
-
-class ImageDataset(Dataset):
-    def __init__(self, npz_path):
-        print(f"Loading dataset from {npz_path}...")
-        data = np.load(npz_path)
-        # obs is (N, 64, 64, 3) uint8
-        self.obs = data["obs"]
-        print(f"Loaded {len(self.obs)} observations.")
-
-    def __len__(self):
-        return len(self.obs)
-
-    def __getitem__(self, idx):
-        # Convert (64, 64, 3) uint8 to (3, 64, 64) float32 in [0, 1]
-        img = self.obs[idx].astype(np.float32) / 255.0
-        img = np.transpose(img, (2, 0, 1))
-        return torch.from_numpy(img)
 
 def save_sample_reconstructions(model, val_batch, epoch, save_dir, device):
     model.eval()
@@ -56,25 +39,33 @@ def save_sample_reconstructions(model, val_batch, epoch, save_dir, device):
         plt.close()
         print(f"Saved reconstruction comparison to {save_path}")
 
-def train_vae(dataset_path="dataset/amr_nav_15k.npz", epochs=30, batch_size=64, lr=1e-3, beta=1e-4, latent_dim=64):
+def train_vae_fast(dataset_path="dataset/amr_nav_15k.npz", epochs=15, batch_size=256, lr=1.5e-3, beta=1e-4, latent_dim=64):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Training Conv-VAE on device: {device}")
+    print(f"Training Conv-VAE on device: {device} (Fast RAM Loader)")
 
     save_dir = "checkpoints"
     os.makedirs(save_dir, exist_ok=True)
 
-    dataset = ImageDataset(dataset_path)
-    
-    # Train/Val split (90% train, 10% val)
-    val_size = int(len(dataset) * 0.1)
-    train_size = len(dataset) - val_size
-    train_ds, val_ds = torch.utils.data.random_split(dataset, [train_size, val_size])
+    print(f"Pre-loading dataset into RAM tensor: {dataset_path}...")
+    t0 = time.time()
+    raw = np.load(dataset_path)
+    obs = raw["obs"]  # (N, 64, 64, 3) uint8
+    n_samples = len(obs)
 
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=2, pin_memory=torch.cuda.is_available())
-    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
+    # Convert directly to contiguous (N, 3, 64, 64) float32 tensor in RAM
+    tensor_data = torch.from_numpy(obs).permute(0, 3, 1, 2).float() / 255.0
+    print(f"Loaded {n_samples} frames into RAM tensor in {time.time()-t0:.2f}s.")
 
-    # Fixed batch for visual tracking across epochs
-    fixed_val_batch = next(iter(val_loader))
+    # Train / Val split (90% / 10%)
+    val_size = int(n_samples * 0.1)
+    train_size = n_samples - val_size
+    perm = torch.randperm(n_samples)
+    train_idx = perm[:train_size]
+    val_idx = perm[train_size:]
+
+    train_data = tensor_data[train_idx]
+    val_data = tensor_data[val_idx]
+    fixed_val_batch = val_data[:16].to(device)
 
     model = ConvVAE(latent_dim=latent_dim).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-5)
@@ -83,54 +74,60 @@ def train_vae(dataset_path="dataset/amr_nav_15k.npz", epochs=30, batch_size=64, 
     best_val_loss = float("inf")
     history = {"train_loss": [], "val_loss": [], "recon_loss": [], "kl_div": []}
 
+    print(f"Starting fast VAE training for {epochs} epochs (batch_size={batch_size})...")
+
     for epoch in range(1, epochs + 1):
         model.train()
+        epoch_start = time.time()
+
+        # Shuffle training indices
+        shuffle_idx = torch.randperm(train_size)
         total_loss, total_recon, total_kl = 0.0, 0.0, 0.0
-        start_t = time.time()
 
-        for batch in tqdm(train_loader, desc=f"Epoch {epoch}/{epochs}"):
-            batch = batch.to(device)
+        for i in range(0, train_size, batch_size):
+            batch_idx = shuffle_idx[i : i + batch_size]
+            batch = train_data[batch_idx].to(device)
+
             optimizer.zero_grad()
-
             recon_x, mu, logvar, z = model(batch)
             loss, recon_loss, kl_div = model.loss_function(recon_x, batch, mu, logvar, beta=beta)
 
             loss.backward()
             optimizer.step()
 
-            total_loss += loss.item() * batch.size(0)
-            total_recon += recon_loss.item() * batch.size(0)
-            total_kl += kl_div.item() * batch.size(0)
+            bs = batch.size(0)
+            total_loss += loss.item() * bs
+            total_recon += recon_loss.item() * bs
+            total_kl += kl_div.item() * bs
 
         scheduler.step()
-        epoch_loss = total_loss / len(train_ds)
-        epoch_recon = total_recon / len(train_ds)
-        epoch_kl = total_kl / len(train_ds)
+        epoch_loss = total_loss / train_size
+        epoch_recon = total_recon / train_size
+        epoch_kl = total_kl / train_size
 
         # Validation
         model.eval()
         val_loss = 0.0
         with torch.no_grad():
-            for batch in val_loader:
-                batch = batch.to(device)
+            for i in range(0, val_size, batch_size):
+                batch = val_data[i : i + batch_size].to(device)
                 recon_x, mu, logvar, z = model(batch)
                 loss, _, _ = model.loss_function(recon_x, batch, mu, logvar, beta=beta)
                 val_loss += loss.item() * batch.size(0)
-        val_loss /= len(val_ds)
+        val_loss /= val_size
 
-        epoch_time = time.time() - start_t
-        print(f"Epoch {epoch:02d}/{epochs:02d} [{epoch_time:.1f}s] - Train Loss: {epoch_loss:.2f} (Recon: {epoch_recon:.2f}, KL: {epoch_kl:.2f}) | Val Loss: {val_loss:.2f}")
+        epoch_time = time.time() - epoch_start
+        print(f"Epoch {epoch:02d}/{epochs:02d} [{epoch_time:.1f}s] - Train Loss: {epoch_loss:.2f} (MSE: {epoch_recon:.2f}, KL: {epoch_kl:.2f}) | Val Loss: {val_loss:.2f}")
 
         history["train_loss"].append(epoch_loss)
         history["val_loss"].append(val_loss)
         history["recon_loss"].append(epoch_recon)
         history["kl_div"].append(epoch_kl)
 
-        # Save sample visual comparisons at first, middle, and last epochs
+        # Save visual comparison at milestones
         if epoch == 1 or epoch % 5 == 0 or epoch == epochs:
             save_sample_reconstructions(model, fixed_val_batch, epoch, save_dir, device)
 
-        # Save best model
         if val_loss < best_val_loss:
             best_val_loss = val_loss
             ckpt_path = os.path.join(save_dir, "vae_best.pt")
@@ -141,9 +138,9 @@ def train_vae(dataset_path="dataset/amr_nav_15k.npz", epochs=30, batch_size=64, 
                 "val_loss": val_loss,
                 "latent_dim": latent_dim
             }, ckpt_path)
-            print(f"--> Saved new best VAE checkpoint (Val Loss: {val_loss:.2f})")
+            print(f"--> Saved best VAE checkpoint (Val Loss: {val_loss:.2f})")
 
-    # Plot training loss curve
+    # Plot loss curves
     plt.figure(figsize=(10, 4))
     plt.subplot(1, 2, 1)
     plt.plot(history["train_loss"], label="Train Loss")
@@ -164,21 +161,13 @@ def train_vae(dataset_path="dataset/amr_nav_15k.npz", epochs=30, batch_size=64, 
     plt.tight_layout()
     plt.savefig(os.path.join(save_dir, "vae_training_curve.png"))
     plt.close()
-    print("Training complete! Model and curves saved in 'checkpoints/' directory.")
+    print("Fast VAE Training complete! Checkpoint saved to checkpoints/vae_best.pt")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--epochs", type=int, default=30)
-    parser.add_argument("--batch_size", type=int, default=64)
-    parser.add_argument("--lr", type=float, default=1e-3)
-    parser.add_argument("--beta", type=float, default=1e-4)
-    parser.add_argument("--latent_dim", type=int, default=64)
+    parser.add_argument("--epochs", type=int, default=15)
+    parser.add_argument("--batch_size", type=int, default=256)
+    parser.add_argument("--lr", type=float, default=1.5e-3)
     args = parser.parse_args()
 
-    train_vae(
-        epochs=args.epochs,
-        batch_size=args.batch_size,
-        lr=args.lr,
-        beta=args.beta,
-        latent_dim=args.latent_dim
-    )
+    train_vae_fast(epochs=args.epochs, batch_size=args.batch_size, lr=args.lr)
