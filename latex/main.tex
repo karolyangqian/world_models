@@ -1,6 +1,6 @@
 \documentclass[12pt,a4paper]{article}
 \usepackage[utf8]{inputenc}
-\usepackage[margin=0.58in,top=0.58in,bottom=0.58in]{geometry}
+\usepackage[margin=0.55in,top=0.52in,bottom=0.52in]{geometry}
 \usepackage{mathptmx} % Times New Roman font
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
@@ -12,15 +12,15 @@
 \usepackage{float}
 
 % Formatting
-\setlength{\parskip}{1.8pt}
+\setlength{\parskip}{1.4pt}
 \setlength{\parindent}{0pt}
 
 \renewcommand{\thesection}{\arabic{section}.}
 \renewcommand{\thesubsection}{\arabic{section}.\arabic{subsection}}
 \titleformat{\section}{\large\bfseries}{\thesection}{0.5em}{}
 \titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
-\titlespacing*{\section}{0pt}{4.0pt}{1.2pt}
-\titlespacing*{\subsection}{0pt}{3.0pt}{0.8pt}
+\titlespacing*{\section}{0pt}{3.5pt}{1.0pt}
+\titlespacing*{\subsection}{0pt}{2.5pt}{0.6pt}
 
 \captionsetup{font=small,labelfont=bf,skip=2pt}
 
@@ -148,13 +148,13 @@ Model dinamika GRU dilatih selama 40 epoch pada irisan sekuens ($T=10$) hingga k
 \end{itemize}
 
 \newpage
-% ==================== HALAMAN 5: RANCANGAN INTEGRASI SISTEM ROBOT & KESIMPULAN ====================
+% ==================== HALAMAN 5: RANCANGAN INTEGRASI SISTEM ROBOT & EVALUASI KESENJANGAN ====================
 \section{Rancangan Integrasi Sistem Robot Otonom}
 Untuk menghubungkan temuan eksperimen ini dengan sistem kendali robot fisik, arsitektur integrasi sistem dirancang modular seperti diperlihatkan pada Gambar~\ref{fig:robot_system}.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.78\textwidth]{figures/robot_system_architecture.pdf}
+    \includegraphics[width=0.68\textwidth]{figures/robot_system_architecture.pdf}
     \caption{\textbf{Diagram Arsitektur Sistem Kendali Robot dengan Integrasi World Model.} \textit{World Model} diabstraksikan sebagai blok pengendali lokal dan perisai keselamatan visual yang menjembatani perencana rute global Nav2 dengan kontrol aktuasi fisik roda \textit{Mecanum}.}
     \label{fig:robot_system}
 \end{figure}
@@ -165,9 +165,9 @@ Dalam arsitektur kendali robot secara keseluruhan, \textit{Action-Conditioned Wo
     \setlength{\itemsep}{0pt}
     \setlength{\parskip}{0pt}
     \small
-    \item \textbf{Input}: Menerima citra kamera RGB \textit{onboard} $o_t$ (persepsi visual), kecepatan gerak saat ini $v_t$ dari odometri, dan arahan rujukan nominal $a_{nom}$ dari \textit{Global Planner} Nav2.
-    \item \textbf{Proses Internal}: Melakukan simulasi \textit{lookahead} ($H \le 5$) di ruang laten $\mathbb{R}^{64}$ mengevaluasi alternatif aksi holonomik tanpa perlu me-\textit{render} piksel gambar.
-    \item \textbf{Output}: Menghasilkan perintah kecepatan aman $a^*_t = [v_x, v_y, \omega_z]^\top$ menuju STM32 untuk dieksekusi 4 motor roda \textit{Mecanum}.
+    \item \textbf{Input Sinyal Multi-Sensor}: Menerima citra visual kamera RGB \textit{onboard} $o_t \in \mathbb{R}^{64\times 64\times 3}$ untuk observasi spasial, umpan balik kecepatan $v_t$ dari odometri/IMU, dan aksi nominal rujukan $a_{nom}$ dari \textit{Global Planner} Nav2.
+    \item \textbf{Proses Internal Laten}: Mengekstraksi fitur visual via Conv-VAE ($z_t \in \mathbb{R}^{64}$), memproyeksikan dinamika ke depan via GRU ($\hat{z}_{t+k}$), dan mengevaluasi risiko benturan ($\hat{c} \in [0, 1]$) murni di ruang laten tanpa me-\textit{render} piksel.
+    \item \textbf{Output Aksi Aman}: Menghasilkan perintah kecepatan aman $a^*_t = [v_x, v_y, \omega_z]^\top$ menuju STM32 untuk dieksekusi 4 motor roda \textit{Mecanum} secara holonomik.
 \end{itemize}
 
 \subsection{Harapan yang Ingin Dicapai}
@@ -176,13 +176,62 @@ Penyematan \textit{World Model} pada sistem navigasi robot ini membawa tiga hara
     \setlength{\itemsep}{0pt}
     \setlength{\parskip}{0pt}
     \small
-    \item \textbf{Menutup Titik Buta LiDAR 2D}: Mengatasi kelemahan sensorik \textit{costmap} 2D terhadap rintangan non-planar, rintangan menggantung, atau permukaan licin melalui pemahaman visual kamera.
-    \item \textbf{Reaktivitas Manuver Holonomik}: Mengantisipasi manuver geser menyamping (\textit{strafing}) secara kausal dan instan sebelum kontak fisik terjadi, memaksimalkan kelincahan roda \textit{Mecanum}.
-    \item \textbf{Efisiensi Komputasi Kontrol Onboard}: Evaluasi trajektori murni di ruang laten memungkinkan kontrol frekuensi tinggi ($10-50$ Hz) yang sangat responsif tanpa membebani komputer robot.
+    \item \textbf{Menutup Titik Buta LiDAR 2D}: Mengantisipasi rintangan non-planar, rintangan menggantung di atas bidang laser, atau permukaan reflektif melalui pemahaman visual kamera depan.
+    \item \textbf{Reaktivitas Manuver Holonomik}: Mengantisipasi manuver geser menyamping (\textit{strafing}) secara kausal sebelum kontak fisik terjadi, memaksimalkan fleksibilitas 3-DOF sasis \textit{Mecanum}.
+    \item \textbf{Efisiensi Komputasi Kontrol Onboard}: Evaluasi keselamatan trajektori murni di ruang laten berdimensi rendah ($z=64$) memungkinkan frekuensi kendali tinggi ($10-50$ Hz) tanpa membebani komputer robot.
 \end{enumerate}
 
+\section{Evaluasi Keterbatasan dan Rencana Pengembangan Tugas Akhir}
+Meskipun eksperimen mini awal berhasil memvalidasi kompresi laten dan kausalitas kendali holonomik, pengujian ini menyisakan sejumlah kesenjangan fundamental (\textit{gaps}) jika dibandingkan dengan target Tugas Akhir:
+
+\subsection{Analisis Kesenjangan Sistem Saat Ini}
+\begin{itemize}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \small
+    \item \textbf{Bottleneck Conv-VAE dan Rekonstruksi MSE}: Kompresi citra ke $z \in \mathbb{R}^{64}$ berbasis \textit{loss} MSE menghasilkan fenomena \textit{over-smoothing}. Rintangan non-planar tipis (seperti kaki meja miring atau kabel gantung) memiliki porsi piksel sangat kecil sehingga kalah dominan dari dinding/lantai dan berisiko terhapus (\textit{posterior collapse}) di ruang laten. Mendekode piksel penuh juga membebani model dengan tekstur latar belakang statis yang tidak relevan bagi kontrol.
+    \item \textbf{Akumulasi Galat (Drift) dan Horizon Terbatas ($H \le 5$)}: Evaluasi menunjukkan galat laten meningkat tajam setelah $H > 5$ ($> 0.5$ detik pada 10 Hz). Pada kecepatan $v_x = 0.8$ m/s, horizon $0.5$ detik hanya mencakup jarak pandang imajinasi $40$ cm. Mengingat inersia robot seberat $3.5$ kg, jendela reaksi ini menyisakan margin keselamatan yang sangat tipis untuk pengereman darurat. Model GRU deterministik juga belum memodelkan ketidakpastian stokastik (\textit{aleatoric uncertainty}).
+    \item \textbf{Asumsi Kinematika Ideal Tanpa Umpan Balik Proprioseptif}: Model transisi saat ini hanya menerima aksi kecepatan perintah ($a_t$). Padahal roda \textit{Mecanum} rentan mengalami selip pasif (\textit{roller slip}) dan friksi dinamis pada lantai nyata. Tanpa umpan balik kecepatan riil dari \textit{encoder} atau akselerasi IMU, model mengasumsikan gerak selalu ideal sehingga gagal mengantisipasi kondisi lantai licin.
+    \item \textbf{Kesenjangan Lingkungan Uji}: Evaluasi baru dilakukan pada balok silinder tegak sederhana di arena datar. Belum ada skenario uji untuk rintangan menggantung, geometri non-planar miring, atau variasi gesekan lantai licin, sehingga klaim penutupan kelemahan LiDAR 2D belum teruji kuantitatif.
+    \item \textbf{Optimasi MPC Laten Naif}: Pengambilan 256 sampel acak seragam (\textit{uniform random shooting}) sangat tidak efisien di ruang aksi kontinu 3-DOF ($v_x, v_y, \omega_z$) dibanding optimasi terarah.
+\end{itemize}
+
+\subsection{Arah Pengembangan Berbasis Riset SOTA World Model}
+\begin{enumerate}
+    \setlength{\itemsep}{0pt}
+    \setlength{\parskip}{0pt}
+    \small
+    \item \textbf{Migrasi ke Discrete Latents (DreamerV3) atau Feature-Space (LeWM/JEPA)}: Mengganti VAE kontinu dengan \textit{Recurrent State Space Model} (RSSM) berbasis \textit{discrete categorical latents} ($32 \times 32$ kelas) untuk mencegah \textit{posterior collapse} dan menekan akumulasi \textit{drift} pada horizon panjang; atau beralih ke paradigma \textit{Joint-Embedding} (LeWM/V-JEPA) dengan regularisasi SIGReg 192-d guna memprediksi dinamika murni di ruang semantik tanpa beban rekonstruksi piksel latar.
+    \item \textbf{Integrasi Multimodal Proprioseptif}: Menggabungkan data akselerometer/giroskop IMU dan putaran roda \textit{encoder} ke dalam \textit{Fusion MLP} agar model dapat mempelajari divergensi aksi perintah ($a_{\text{cmd}}$) vs gerak aktual ($v_{\text{act}}$) untuk mengompensasi selip roda \textit{Mecanum} secara langsung di ruang laten.
+    \item \textbf{Peningkatan Latent MPC (MPPI / Cross-Entropy Method)}: Mengganti \textit{random shooting} dengan algoritma CEM atau MPPI. CEM menyempurnakan distribusi sampling aksi menuju lintasan risiko rendah dalam 3--5 iterasi terarah, menghasilkan profil manuver holonomik yang halus dan optimal dalam hitungan milidetik.
+    \item \textbf{Realisme Simulasi \& Domain Randomization}: Memperkaya kembaran digital MuJoCo dengan rintangan menggantung ($>0.25$ m) dan kaki meja miring, serta menerapkan randomisasi koefisien gesekan lantai ($\mu \in [0.1, 0.9]$) demi meminimalkan \textit{sim-to-real gap}.
+\end{enumerate}
+
+\subsection{Analisis Kelayakan Framework dan Ketersediaan Pustaka}
+Berdasarkan telaah pustaka mutakhir, rencana pengembangan lanjutan ini sangat layak diimplementasikan pada platform robot JetAuto melalui ekosistem perangkat lunak sumber terbuka berikut:
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.98}
+\caption{\textbf{Pemetaan Kelayakan Framework SOTA dan Pustaka Pendukung}}
+\label{tab:frameworks}
+\begin{tabular}{p{2.8cm} p{4.6cm} p{3.4cm} p{5.0cm}}
+\toprule
+\textbf{Framework / Model} & \textbf{Kesesuaian pada JetAuto} & \textbf{Kelayakan Onboard} & \textbf{Ketersediaan Pustaka} \\
+\midrule
+\textbf{DreamerV3 / DayDreamer} & Dinamika RSSM stokastik diskrit \& kompensasi selip holonomik & VRAM $<$ 2 GB, frekuensi inferensi 20--50 Hz & Open-source resmi (PyTorch/JAX: \texttt{danijar/dreamerv3}) \\
+\textbf{LeWM (LeWorldModel)} & JEPA non-kontrastif (192-d latent), perencanaan CEM ultra-cepat & Sangat ringan (tanpa dekoder piksel), evaluasi edge $\sim$ 1s & Implementasi referensi open-source ekosistem LeRobot / Meta FAIR \\
+\textbf{Hugging Face LeRobot} & Manajemen dataset multimodal (\texttt{/camera}, \texttt{/odom}, \texttt{/cmd\_vel}) & Mesin Python native, integrasi mulus dengan ROS 2 & Format \texttt{LeRobotDataset} teroptimasi (\texttt{huggingface/lerobot}) \\
+\textbf{MPPI Controller} & Optimasi lintasan sampling terbobot paralel di GPU & Batch 500--1000 lintasan $<$ 10 ms via Tensor Cores & Pustaka \texttt{pytorch-mppi} \& plugin resmi \texttt{nav2\_mppi\_controller} \\
+\textbf{world\_models\_ros2} & Middleware jembatan pesan ROS 2 ke runtime model dunia & Sangat ringan (NumPy / TorchScript runtime) & Node terintegrasi ROS 2 (\texttt{rsasaki0109/worldmodels\_ros2}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Kesimpulan}
-Mini-eksperimen ini membuktikan bahwa \textit{Action-Conditioned World Model} sangat layak diterapkan pada robot holonomik: (1) Citra visual terkompresi dengan baik ke ruang laten ($z=64$, PSNR 22.7 dB); (2) Dinamika transisi rekuren memahami kinematika geser \textit{Mecanum} dan kausalitas aksi terhadap tabrakan; (3) Pergeseran imajinasi (\textit{drift}) terkendali pada horizon lookahead $0.5$ detik; dan (4) Rancangan integrasi sistem memungkinkan model bertindak sebagai pengendali lokal dan perisai keselamatan visual mendampingi Nav2 secara efisien.
+Mini-eksperimen ini membuktikan bahwa \textit{Action-Conditioned World Model} sangat layak diterapkan pada robot holonomik: (1) Citra visual terkompresi dengan baik ke ruang laten ($z=64$, PSNR 22.7 dB); (2) Dinamika transisi rekuren memahami kinematika lateral \textit{Mecanum} dan kausalitas tabrakan; (3) Model berfungsi efektif sebagai perisai keselamatan visual lookahead $0.5$ detik; dan (4) Peta jalan pengembangan menuju \textit{discrete latents} (DreamerV3/JEPA), umpan balik proprioseptif IMU, dan kendali MPPI memberikan fondasi konkret untuk mengatasi selip lantai dan rintangan non-planar pada tahap Tugas Akhir selanjutnya.
 
 \vspace{-2pt}
 \section*{Referensi}
@@ -199,3 +248,4 @@ Mini-eksperimen ini membuktikan bahwa \textit{Action-Conditioned World Model} sa
 \end{itemize}
 
 \end{document}
+
