@@ -56,7 +56,7 @@
 \section*{Summary}
 Mini-eksperimen 3 hari ini saya lakukan untuk menjawab satu pertanyaan mendasar Tugas Akhir saya: \textit{apakah pendekatan Action-Conditioned World Model realistis dan cukup ringan untuk dipasang sebagai sistem kendali lokal pada robot beroda Mecanum?} 
 
-Masalah yang melatarbelakangi eksperimen ini cukup nyata di lapangan. Navigasi robot otonom standar (seperti ROS 2 Nav2 dengan \textit{costmap} 2D berbasis LiDAR) bekerja baik di lorong bersih, tetapi rentan buta terhadap rintangan non-planar seperti kaki meja miring, rintangan menggantung, atau permukaan lantai licin. Selain itu, perencana gerak konvensional sering memperlakukan robot seperti mobil biasa (\textit{non-holonomic}), padahal sasis beroda \textit{Mecanum} punya keistimewaan besar: bisa bergerak menyamping secara instan (*strafing*) tanpa harus memutar badan terlebih dahulu.
+Masalah yang melatarbelakangi eksperimen ini cukup nyata di lapangan. Navigasi robot otonom standar (seperti ROS 2 Nav2 dengan \textit{costmap} 2D berbasis LiDAR) bekerja baik di lorong bersih, tetapi rentan buta terhadap rintangan non-planar seperti kaki meja miring, rintangan menggantung, atau permukaan lantai licin. Selain itu, perencana gerak konvensional sering memperlakukan robot seperti mobil biasa (\textit{non-holonomic}), padahal sasis beroda \textit{Mecanum} punya keistimewaan besar: bisa bergerak menyamping secara instan (\textit{strafing}) tanpa harus memutar badan terlebih dahulu.
 
 Untuk mengatasi ini tanpa membebani komputasi onboard, saya mengimplementasikan sistem \textit{World Model} yang memisahkan persepsi visual dan dinamika gerak. Pertama, gambar kamera RGB dienkode menjadi vektor laten kecil $z \in \mathbb{R}^{64}$ menggunakan \textit{Convolutional Variational Autoencoder} (Conv-VAE). Kedua, jaringan rekuren GRU mempelajari bagaimana aksi kecepatan robot ($v_x, v_y, \omega_z$) akan mengubah keadaan laten tersebut di masa depan. Ketiga, risiko tabrakan diprediksi langsung dari ruang laten, sehingga algoritma MPC (\textit{Model Predictive Control}) bisa mengevaluasi ratusan simulasi rute secara paralel dalam hitungan milidetik tanpa perlu merender piksel gambar sama sekali. Hasil pengujian menunjukkan model mampu memahami gerak holonomik secara kausal, prediksi stabil pada horizon pendek (0.5 detik), dan komputasi di Nvidia Jetson Orin Nano hanya memakan waktu 4.8 ms ($>60$ Hz).
 
@@ -92,7 +92,7 @@ z_t = \mu_t + \sigma_t \odot \epsilon, \quad \epsilon \sim \mathcal{N}(0, I_{64}
 Dekoder konvolusi $D_\psi$ bertugas merekonstruksi kembali gambar dari $z_t$. Fungsi objektif pelatihan meminimalkan kombinasi galat rekonstruksi piksel (MSE) dan penalti divergensi KL ($\beta = 10^{-4}$) agar sebaran ruang laten teratur dan kontinu.
 
 \subsection{Inti Dinamika Rekuren (Transition Core)}
-Agar model dapat membayangkan masa depan berdasarkan perintah kendali robot, vektor laten $z_t$ digabungkan (*concatenate*) dengan aksi kecepatan holonomik $a_t = [v_x, v_y, \omega_z]^\top$ menjadi masukan berdimensi 67. Inti dinamika terdiri dari:
+Agar model dapat membayangkan masa depan berdasarkan perintah kendali robot, vektor laten $z_t$ digabungkan (\textit{concatenate}) dengan aksi kecepatan holonomik $a_t = [v_x, v_y, \omega_z]^\top$ menjadi masukan berdimensi 67. Inti dinamika terdiri dari:
 \begin{itemize}
     \setlength{\itemsep}{0pt}
     \setlength{\parskip}{0pt}
